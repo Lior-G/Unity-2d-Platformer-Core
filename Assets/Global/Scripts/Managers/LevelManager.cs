@@ -2,10 +2,12 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Spawns the player at the start Checkpoint when the level loads.
 /// Owns the live player reference and the yellow Level Bounds box that constrains the camera.
+/// Honors a checkpoint stored by GameManager when arriving from another room.
 /// </summary>
 [AddComponentMenu("Managers/Level Manager")]
 [DefaultExecutionOrder(-50)]
@@ -67,6 +69,7 @@ public class LevelManager : MonoBehaviour
     public static LevelManager Instance { get; private set; }
 
     public Character Player { get; private set; }
+    public Character PlayerPrefab => GetPlayerPrefab();
     public Checkpoint CurrentCheckpoint => _currentCheckpoint;
     public Bounds LevelBounds => _levelBounds;
     public BoundsModes BoundsMode => _boundsMode;
@@ -136,7 +139,22 @@ public class LevelManager : MonoBehaviour
         Player = player;
         _currentCheckpoint = spawnPoint;
         PlacePlayer(Player, spawnPoint.transform.position);
+        Player.Face(ResolveFacing(spawnPoint));
         BindCamera();
+    }
+
+    /// <summary>
+    /// Loads another scene by name.
+    /// </summary>
+    public void GotoLevel(string levelName)
+    {
+        if (string.IsNullOrEmpty(levelName))
+        {
+            Debug.LogWarning("LevelManager cannot load an empty level name.");
+            return;
+        }
+
+        SceneManager.LoadScene(levelName);
     }
 
     /// <summary>
@@ -155,6 +173,11 @@ public class LevelManager : MonoBehaviour
         }
 
         Character prefab = GetPlayerPrefab();
+        if (prefab == null)
+        {
+            prefab = PlayerPrefabFromGameManager();
+        }
+
         if (prefab == null)
         {
             Debug.LogError("LevelManager is missing the player prefab.");
@@ -191,11 +214,33 @@ public class LevelManager : MonoBehaviour
         return null;
     }
 
+    private static Character PlayerPrefabFromGameManager()
+    {
+        if (GameManager.Instance == null)
+        {
+            return null;
+        }
+
+        CheckpointEntry entry = GameManager.Instance.GetCheckpointData(SceneManager.GetActiveScene().name);
+        if (entry == null || entry.PlayerPrefab == null)
+        {
+            return null;
+        }
+
+        return entry.PlayerPrefab.GetComponent<Character>();
+    }
+
     private Checkpoint ResolveSpawnCheckpoint()
     {
         if (_debugSpawn != null)
         {
             return _debugSpawn;
+        }
+
+        Checkpoint stored = FindStoredCheckpoint();
+        if (stored != null)
+        {
+            return stored;
         }
 
         if (_startCheckpoint != null)
@@ -204,6 +249,54 @@ public class LevelManager : MonoBehaviour
         }
 
         return FindCheckpoint(_startCheckpointId);
+    }
+
+    private Checkpoint FindStoredCheckpoint()
+    {
+        if (GameManager.Instance == null)
+        {
+            return null;
+        }
+
+        CheckpointEntry entry = GameManager.Instance.GetCheckpointData(SceneManager.GetActiveScene().name);
+        if (entry == null || string.IsNullOrEmpty(entry.CheckpointId))
+        {
+            return null;
+        }
+
+        Checkpoint checkpoint = FindCheckpoint(entry.CheckpointId);
+        if (checkpoint == null)
+        {
+            Debug.LogWarning("LevelManager: no Checkpoint with id '" + entry.CheckpointId + "' in scene '" + entry.LevelName + "'. Using the default spawn.");
+        }
+
+        return checkpoint;
+    }
+
+    private string ResolveFacing(Checkpoint spawnPoint)
+    {
+        string facing = Player != null ? Player.FacingDirection : Direction.Right;
+
+        if (GameManager.Instance != null && !string.IsNullOrEmpty(GameManager.Instance.PlayerDirection))
+        {
+            facing = GameManager.Instance.PlayerDirection;
+        }
+
+        if (GameManager.Instance != null)
+        {
+            CheckpointEntry entry = GameManager.Instance.GetCheckpointData(SceneManager.GetActiveScene().name);
+            if (entry != null && !string.IsNullOrEmpty(entry.Direction))
+            {
+                facing = entry.Direction;
+            }
+        }
+
+        if (spawnPoint != null && spawnPoint.ForceDirection)
+        {
+            facing = spawnPoint.FacingDirection;
+        }
+
+        return Direction.Normalize(facing);
     }
 
     private Transform ResolvePlayerParent()
@@ -236,7 +329,12 @@ public class LevelManager : MonoBehaviour
             return;
         }
 
-        CameraController cameraController = FindAnyObjectByType<CameraController>();
+        CameraController cameraController = CameraController.Instance;
+        if (cameraController == null)
+        {
+            cameraController = FindAnyObjectByType<CameraController>();
+        }
+
         if (cameraController != null)
         {
             cameraController.SetTarget(Player.transform);

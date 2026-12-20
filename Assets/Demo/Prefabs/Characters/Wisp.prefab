@@ -125,7 +125,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Character
   _playerId: Player1
-  _initialFacingDirection: 1
+  _initialFacingDirection: Right
   _characterAnimator: {fileID: 200004}
   _characterModel: {fileID: 200001}
   _flipModelOnDirectionChange: 1

@@ -105,13 +105,13 @@ public class CharacterHorizontalMovement : MonoBehaviour
             return;
         }
 
-        if (_horizontalInput > _inputThreshold && !_character.IsFacingRight)
+        if (_horizontalInput > _inputThreshold && _character.FacingDirection != Direction.Right)
         {
-            _character.Flip();
+            _character.Face(Direction.Right);
         }
-        else if (_horizontalInput < -_inputThreshold && _character.IsFacingRight)
+        else if (_horizontalInput < -_inputThreshold && _character.FacingDirection != Direction.Left)
         {
-            _character.Flip();
+            _character.Face(Direction.Left);
         }
     }
 

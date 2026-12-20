@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Orthographic follow camera. Replaces the old Corgi CameraController:
@@ -7,8 +8,11 @@ using UnityEngine;
 /// </summary>
 [AddComponentMenu("Camera/Camera Controller")]
 [RequireComponent(typeof(Camera))]
+[DefaultExecutionOrder(-150)]
 public class CameraController : MonoBehaviour
 {
+    public static CameraController Instance { get; private set; }
+
     [Header("Follow")]
     [Tooltip("If true, the camera follows the current target each LateUpdate.")]
     [SerializeField] private bool _followPlayer = true;
@@ -88,20 +92,67 @@ public class CameraController : MonoBehaviour
     private float _shakeDuration;
     private float _shakeDecay;
     private bool _initialized;
+    private bool _duplicate;
 
     private void Awake()
     {
+        if (Instance != null && Instance != this)
+        {
+            _duplicate = true;
+            Destroy(gameObject);
+            return;
+        }
+
+        Instance = this;
+        transform.SetParent(null);
+        DontDestroyOnLoad(gameObject);
         _camera = GetComponent<Camera>();
         _currentZoom = _minimumZoom;
+        SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
     private void Start()
     {
+        if (_duplicate || Instance != this)
+        {
+            return;
+        }
+
         Initialize();
+    }
+
+    private void OnDestroy()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
+
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (_duplicate || Instance != this)
+        {
+            return;
+        }
+
+        _target = null;
+        _targetMotor = null;
+        AssignTargetFromScene();
+        if (_target != null)
+        {
+            TeleportCameraToTarget();
+        }
     }
 
     private void LateUpdate()
     {
+        if (_duplicate || Instance != this)
+        {
+            return;
+        }
+
         if (!_initialized)
         {
             Initialize();

@@ -30,15 +30,30 @@ public class GameplayInput : MonoBehaviour
     private InputAction _verticalAction;
     private InputAction _jumpAction;
     private InputAction _runAction;
+    private bool _duplicate;
 
     private void Awake()
     {
+        if (Instance != null && Instance != this)
+        {
+            _duplicate = true;
+            Destroy(gameObject);
+            return;
+        }
+
         Instance = this;
+        transform.SetParent(null);
+        DontDestroyOnLoad(gameObject);
         BindActions();
     }
 
     private void OnEnable()
     {
+        if (_duplicate)
+        {
+            return;
+        }
+
         _horizontalAction?.Enable();
         _verticalAction?.Enable();
         _jumpAction?.Enable();
@@ -63,6 +78,11 @@ public class GameplayInput : MonoBehaviour
 
     private void Update()
     {
+        if (_duplicate)
+        {
+            return;
+        }
+
         Horizontal = _horizontalAction != null ? _horizontalAction.ReadValue<float>() : 0f;
         Vertical = _verticalAction != null ? _verticalAction.ReadValue<float>() : 0f;
         JumpPressed = _jumpAction != null && _jumpAction.WasPressedThisFrame();

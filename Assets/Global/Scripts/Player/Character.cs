@@ -8,16 +8,11 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterMotor))]
 public class Character : MonoBehaviour
 {
-    public enum FacingDirections
-    {
-        Left,
-        Right
-    }
-
     [Tooltip("Must match the gameplay input player id. The current template uses Player1.")]
     [SerializeField] private string _playerId = "Player1";
     [Tooltip("The direction this character faces when it first appears. Build sprites facing right when you can.")]
-    [SerializeField] private FacingDirections _initialFacingDirection = FacingDirections.Right;
+    [Direction]
+    [SerializeField] private string _initialFacingDirection = Direction.Right;
     [Tooltip("The Animator on the Model child. Leave empty to find it automatically.")]
     [SerializeField] private Animator _characterAnimator;
     [Tooltip("The visual child that flips when the character turns. Leave empty to use the Model child.")]
@@ -27,13 +22,21 @@ public class Character : MonoBehaviour
 
     public string PlayerId => _playerId;
     public bool IsFacingRight { get; private set; }
+    public string FacingDirection => Direction.FromFacingRight(IsFacingRight);
     public Animator CharacterAnimator => _characterAnimator;
     public GameObject CharacterModel => _characterModel;
     public CharacterMotor Motor { get; private set; }
 
+    private CharacterHorizontalMovement _movement;
+    private CharacterJump _jump;
+    private CharacterRun _run;
+
     private void Awake()
     {
         Motor = GetComponent<CharacterMotor>();
+        _movement = GetComponent<CharacterHorizontalMovement>();
+        _jump = GetComponent<CharacterJump>();
+        _run = GetComponent<CharacterRun>();
         BindModelAndAnimator();
         Face(_initialFacingDirection);
     }
@@ -46,9 +49,9 @@ public class Character : MonoBehaviour
     /// <summary>
     /// Turns the character to face left or right.
     /// </summary>
-    public void Face(FacingDirections direction)
+    public void Face(string direction)
     {
-        bool faceRight = direction == FacingDirections.Right;
+        bool faceRight = !Direction.IsLeft(direction);
         if (IsFacingRight == faceRight && ModelFaces(faceRight))
         {
             return;
@@ -63,7 +66,41 @@ public class Character : MonoBehaviour
     /// </summary>
     public void Flip()
     {
-        Face(IsFacingRight ? FacingDirections.Left : FacingDirections.Right);
+        Face(IsFacingRight ? Direction.Left : Direction.Right);
+    }
+
+    /// <summary>
+    /// Stops the character so a door can load the next room.
+    /// </summary>
+    public void Disable()
+    {
+        if (_movement != null)
+        {
+            _movement.enabled = false;
+        }
+
+        if (_jump != null)
+        {
+            _jump.enabled = false;
+        }
+
+        if (_run != null)
+        {
+            _run.enabled = false;
+        }
+
+        if (Motor != null)
+        {
+            Motor.SetHorizontalForce(0f);
+        }
+
+        Rigidbody2D body = GetComponent<Rigidbody2D>();
+        if (body != null)
+        {
+            body.linearVelocity = Vector2.zero;
+        }
+
+        enabled = false;
     }
 
     private void BindModelAndAnimator()
