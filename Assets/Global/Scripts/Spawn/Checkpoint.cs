@@ -6,6 +6,7 @@ using UnityEngine;
 [AddComponentMenu("Spawn/Checkpoint")]
 public class Checkpoint : MonoBehaviour
 {
+    [Tooltip("Name used by doors and LevelManager to find this spawn point. The DemoLevel start point uses Start.")]
     [SerializeField] private string _id;
 
     public string Id => _id;
