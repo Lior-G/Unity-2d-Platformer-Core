@@ -30,6 +30,8 @@ public class CharacterHorizontalMovement : MonoBehaviour
     [SerializeField] private float _airAcceleration = 5f;
 
     public float WalkSpeed => _walkSpeed;
+    public float MovementSpeed { get; private set; }
+    public bool IsRunning { get; set; }
 
     private Character _character;
     private CharacterMotor _motor;
@@ -41,6 +43,24 @@ public class CharacterHorizontalMovement : MonoBehaviour
     {
         _character = GetComponent<Character>();
         _motor = GetComponent<CharacterMotor>();
+        MovementSpeed = _walkSpeed;
+    }
+
+    /// <summary>
+    /// Changes the current horizontal speed. Run uses this to switch from walk to run.
+    /// </summary>
+    public void SetMovementSpeed(float speed)
+    {
+        MovementSpeed = speed;
+    }
+
+    /// <summary>
+    /// Restores the walk speed.
+    /// </summary>
+    public void ResetMovementSpeed()
+    {
+        MovementSpeed = _walkSpeed;
+        IsRunning = false;
     }
 
     private void Update()
@@ -111,7 +131,7 @@ public class CharacterHorizontalMovement : MonoBehaviour
             }
         }
 
-        float targetSpeed = normalized * _walkSpeed;
+        float targetSpeed = normalized * MovementSpeed;
         float acceleration = _motor.IsGrounded ? _groundAcceleration : _airAcceleration;
         _horizontalForce = Mathf.Lerp(_motor.Velocity.x, targetSpeed, Time.fixedDeltaTime * acceleration);
         _motor.SetHorizontalForce(_horizontalForce);
@@ -130,8 +150,10 @@ public class CharacterHorizontalMovement : MonoBehaviour
             return;
         }
 
-        bool walking = _motor.IsGrounded && Mathf.Abs(_horizontalForce) > _inputThreshold;
+        bool moving = Mathf.Abs(_horizontalForce) > _inputThreshold;
+        bool walking = _motor.IsGrounded && moving && !IsRunning;
         animator.SetBool("Walking", walking);
+        animator.SetBool("Running", _motor.IsGrounded && moving && IsRunning);
         animator.SetFloat("Speed", Mathf.Abs(_horizontalForce));
     }
 

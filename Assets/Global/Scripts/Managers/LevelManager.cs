@@ -33,7 +33,7 @@ public class LevelManager : MonoBehaviour
     [SerializeField] private UnityEvent _onExit;
 
     [Header("Instantiate Characters")]
-    [Tooltip("The list of player prefabs to instantiate. DemoLevel uses Wisp.")]
+    [Tooltip("The list of player prefabs to instantiate.")]
     [SerializeField] private Character[] _playerPrefabs;
     [Tooltip("Should the player IDs be auto attributed. Usually yes.")]
     [SerializeField] private bool _autoAttributePlayerIDs = true;

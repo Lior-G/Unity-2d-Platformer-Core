@@ -13,7 +13,9 @@ GameObject:
   - component: {fileID: 5000001}
   - component: {fileID: 11400002}
   - component: {fileID: 11400003}
+  - component: {fileID: 11400004}
   - component: {fileID: 11400001}
+  - component: {fileID: 11400005}
   m_Layer: 9
   m_Name: Wisp
   m_TagString: Player
@@ -148,6 +150,28 @@ MonoBehaviour:
   _stopWalkingWhenCollidingWithAWall: 1
   _groundAcceleration: 20
   _airAcceleration: 5
+--- !u!114 &11400004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2d4f81c6e094a7b9c3d5e1f0a8b7264, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CharacterJump
+  _numberOfJumps: 1
+  _jumpHeight: 3.1
+  _canJumpDownOneWayPlatforms: 1
+  _jumpIsProportionalToThePressTime: 1
+  _jumpMinimumAirTime: 0.1
+  _jumpReleaseForceFactor: 2
+  _coyoteTime: 0
+  _inputBufferDuration: 0
+  _oneWayPlatformsJumpCollisionOffDuration: 0.1
+  _downInputThreshold: 0.1
 --- !u!114 &11400001
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -163,6 +187,21 @@ MonoBehaviour:
   _gravity: -30
   _groundCheckDistance: 0.08
   _wallCheckDistance: 0.06
+--- !u!114 &11400005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c3e5a92d7f1a4b8c0d4e6f2a1b9c8375, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CharacterRun
+  _runSpeed: 6
+  _readInput: 1
+  _inputThreshold: 0.1
 --- !u!1 &200001
 GameObject:
   m_ObjectHideFlags: 0

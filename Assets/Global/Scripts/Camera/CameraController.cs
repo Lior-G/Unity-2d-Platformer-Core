@@ -3,6 +3,7 @@ using UnityEngine;
 /// <summary>
 /// Orthographic follow camera. Replaces the old Corgi CameraController:
 /// look-ahead, damping, speed zoom, pixel perfect, look up/down, shake, and optional level bounds.
+/// An active Cinematic Zone applies its child Cinematic Zone Camera settings.
 /// </summary>
 [AddComponentMenu("Camera/Camera Controller")]
 [RequireComponent(typeof(Camera))]
@@ -70,9 +71,9 @@ public class CameraController : MonoBehaviour
     [Tooltip("If true, TeleportCameraToTarget snaps immediately. If false, the camera travels at Camera Speed.")]
     [SerializeField] private bool _instantRepositionCameraOnRespawn;
 
-    public bool FollowsPlayer => _followPlayer;
+    public bool FollowsPlayer => EffectiveFollowPlayer;
     public Transform Target => _target;
-    public bool InstantRepositionCameraOnRespawn => _instantRepositionCameraOnRespawn;
+    public bool InstantRepositionCameraOnRespawn => EffectiveInstantReposition;
 
     private Camera _camera;
     private CharacterMotor _targetMotor;
@@ -111,20 +112,20 @@ public class CameraController : MonoBehaviour
             AssignTargetFromScene();
         }
 
-        if (!_followPlayer || _target == null)
+        if (!EffectiveFollowPlayer || _target == null)
         {
             return;
         }
 
         if (!_pixelPerfect)
         {
-            if (_useSpeedZoom)
+            if (EffectiveUseSpeedZoom)
             {
                 Zoom();
             }
             else
             {
-                _camera.orthographicSize = _minimumZoom;
+                ApplyFixedZoom();
             }
         }
 
@@ -243,8 +244,9 @@ public class CameraController : MonoBehaviour
         }
         else
         {
-            _camera.orthographicSize = _minimumZoom;
-            _currentZoom = _minimumZoom;
+            float startZoom = GetTargetFixedZoom();
+            _camera.orthographicSize = startZoom;
+            _currentZoom = startZoom;
         }
 
         if (_target != null)
@@ -275,7 +277,7 @@ public class CameraController : MonoBehaviour
         float xMoveDelta = (_target.position - _lastTargetPosition).x;
         if (Mathf.Abs(xMoveDelta) > _lookAheadTrigger)
         {
-            _lookAheadPos = _horizontalLookDistance * Vector3.right * Mathf.Sign(xMoveDelta);
+            _lookAheadPos = EffectiveLookDistance * Vector3.right * Mathf.Sign(xMoveDelta);
         }
         else
         {
@@ -283,14 +285,14 @@ public class CameraController : MonoBehaviour
         }
 
         Vector3 desired = GetDesiredPosition();
-        Vector3 next = Vector3.SmoothDamp(transform.position, desired, ref _currentVelocity, _cameraSpeed);
+        Vector3 next = Vector3.SmoothDamp(transform.position, desired, ref _currentVelocity, EffectiveCameraSpeed);
 
-        if (!_followHorizontal)
+        if (!EffectiveFollowHorizontal)
         {
             next.x = transform.position.x;
         }
 
-        if (!_followVertical)
+        if (!EffectiveFollowVertical)
         {
             next.y = transform.position.y;
         }
@@ -309,8 +311,8 @@ public class CameraController : MonoBehaviour
 
     private Vector3 GetDesiredPosition()
     {
-        Vector3 desired = _target.position + _lookAheadPos + Vector3.forward * _offsetZ + _lookDirectionModifier + _cameraOffset;
-        if (_confineToLevelBounds)
+        Vector3 desired = _target.position + _lookAheadPos + Vector3.forward * _offsetZ + _lookDirectionModifier + EffectiveCameraOffset;
+        if (EffectiveConfine)
         {
             desired = ClampToLevelBounds(desired);
         }
@@ -357,6 +359,16 @@ public class CameraController : MonoBehaviour
 
     private Bounds GetLevelBounds()
     {
+        if (ActiveZoneCamera != null && ActiveZoneCamera.ConfineToZone && CinematicZone.ActiveZone != null)
+        {
+            return CinematicZone.ActiveZone.WorldBounds;
+        }
+
+        if (CinematicZone.ActiveZone != null && ActiveZoneCamera == null)
+        {
+            return CinematicZone.ActiveZone.WorldBounds;
+        }
+
         if (LevelManager.Instance != null)
         {
             return LevelManager.Instance.LevelBounds;
@@ -364,6 +376,42 @@ public class CameraController : MonoBehaviour
 
         return new Bounds(_levelBoundsCenter, _levelBoundsSize);
     }
+
+    private float GetTargetFixedZoom()
+    {
+        if (ActiveZoneCamera != null && ActiveZoneCamera.OrthographicSize > 0f)
+        {
+            return ActiveZoneCamera.OrthographicSize;
+        }
+
+        if (CinematicZone.ActiveZone != null && CinematicZone.ActiveZone.OrthographicSize > 0f)
+        {
+            return CinematicZone.ActiveZone.OrthographicSize;
+        }
+
+        return _minimumZoom;
+    }
+
+    private void ApplyFixedZoom()
+    {
+        float targetZoom = GetTargetFixedZoom();
+        _currentZoom = Mathf.SmoothDamp(_currentZoom, targetZoom, ref _zoomVelocity, EffectiveZoomSpeed);
+        _camera.orthographicSize = _currentZoom;
+    }
+
+    private CinematicZoneCamera ActiveZoneCamera =>
+        CinematicZone.ActiveZone != null ? CinematicZone.ActiveZone.ZoneCamera : null;
+
+    private bool EffectiveFollowPlayer => ActiveZoneCamera != null ? ActiveZoneCamera.FollowsPlayer : _followPlayer;
+    private bool EffectiveFollowHorizontal => ActiveZoneCamera != null ? ActiveZoneCamera.FollowHorizontal : _followHorizontal;
+    private bool EffectiveFollowVertical => ActiveZoneCamera != null ? ActiveZoneCamera.FollowVertical : _followVertical;
+    private float EffectiveLookDistance => ActiveZoneCamera != null ? ActiveZoneCamera.HorizontalLookDistance : _horizontalLookDistance;
+    private Vector3 EffectiveCameraOffset => ActiveZoneCamera != null ? ActiveZoneCamera.CameraOffset : _cameraOffset;
+    private float EffectiveCameraSpeed => ActiveZoneCamera != null ? ActiveZoneCamera.CameraSpeed : _cameraSpeed;
+    private bool EffectiveUseSpeedZoom => ActiveZoneCamera != null ? ActiveZoneCamera.UseSpeedZoom : _useSpeedZoom;
+    private float EffectiveZoomSpeed => ActiveZoneCamera != null ? ActiveZoneCamera.ZoomSpeed : _zoomSpeed;
+    private bool EffectiveConfine => ActiveZoneCamera != null ? ActiveZoneCamera.ConfineToZone : _confineToLevelBounds;
+    private bool EffectiveInstantReposition => ActiveZoneCamera != null ? ActiveZoneCamera.InstantRepositionCameraOnRespawn : _instantRepositionCameraOnRespawn;
 
     private void Zoom()
     {
@@ -373,15 +421,17 @@ public class CameraController : MonoBehaviour
             characterSpeed = Mathf.Abs(_targetMotor.Velocity.x);
         }
 
-        float zoomRange = _maximumZoom - _minimumZoom;
-        float targetZoom = _minimumZoom;
+        float minimumZoom = GetTargetFixedZoom();
+        float maximumZoom = ActiveZoneCamera != null ? ActiveZoneCamera.MaximumZoom : _maximumZoom;
+        float zoomRange = maximumZoom - minimumZoom;
+        float targetZoom = minimumZoom;
         if (_zoomFullSpeed > 0f)
         {
-            targetZoom = (characterSpeed / _zoomFullSpeed) * zoomRange + _minimumZoom;
+            targetZoom = (characterSpeed / _zoomFullSpeed) * zoomRange + minimumZoom;
         }
 
-        targetZoom = Mathf.Clamp(targetZoom, Mathf.Min(_minimumZoom, _maximumZoom), Mathf.Max(_minimumZoom, _maximumZoom));
-        _currentZoom = Mathf.SmoothDamp(_currentZoom, targetZoom, ref _zoomVelocity, _zoomSpeed);
+        targetZoom = Mathf.Clamp(targetZoom, Mathf.Min(minimumZoom, maximumZoom), Mathf.Max(minimumZoom, maximumZoom));
+        _currentZoom = Mathf.SmoothDamp(_currentZoom, targetZoom, ref _zoomVelocity, EffectiveZoomSpeed);
         _camera.orthographicSize = _currentZoom;
     }
 
